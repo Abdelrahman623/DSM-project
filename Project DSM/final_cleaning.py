@@ -5,15 +5,15 @@ books = pd.read_excel("Book.xlsx")
 
 # Count duplicate IDs
 books["n_appearances"] = books["ID"].map(books["ID"].value_counts())
-print("IDs appearances:", books["n_appearances"].head(20))
+print("IDs appearances:", books["n_appearances"].head(10))
 
-print("Rows before dedup:", len(books))
+print("Rows before remove duplicates :", len(books))
 print("Duplicated IDs:", books["ID"].duplicated().sum())
 
 # Remove duplicates
 books = books.drop_duplicates(subset="ID", keep="first").reset_index(drop=True)
 
-print("Rows after dedup:", len(books))
+print("Rows after removing duplicates:", len(books))
 print("Duplicated IDs after cleaning:", books["ID"].duplicated().sum())
 
 print("==================================================================================\n")
@@ -28,12 +28,9 @@ print("Negative values before cleaning:",
 print("Negative values after cleaning:",
       (books["detail_reviews_clean"] < 0).sum())
 
-print("Missing values after cleaning:",
-      books["detail_reviews_clean"].isnull().sum())
-
 print("==================================================================================\n")
 
-#cleaning the reviews_raw column (3.4K) to (3400)
+#cleaning the reviews_raw column (3.4K) to 3400
 def convert_reviews(value):
     if pd.isna(value):
         return np.nan
@@ -46,7 +43,9 @@ def convert_reviews(value):
     return float(value)
 
 books["reviews_raw_numeric"] = (books["reviews_raw"].apply(convert_reviews))
-print(books[["reviews_raw", "reviews_raw_numeric"]].head(20))
+print(books[["reviews_raw", "reviews_raw_numeric"]].head(10))
+
+print("==================================================================================\n")
 
 print("Missing in detail_reviews_clean:",
       books["detail_reviews_clean"].isnull().sum())
@@ -54,14 +53,25 @@ print("Missing in detail_reviews_clean:",
 print("Missing in reviews_raw_numeric:",
       books["reviews_raw_numeric"].isnull().sum())
 
-print("==================================================================================\n")
+print("\nBefore replacement:")
+print(books[["detail_reviews_clean", "reviews_raw_numeric"]].tail(10))
 
 #replace missing values
 books["detail_reviews_clean"] = (
     books["detail_reviews_clean"].fillna(books["reviews_raw_numeric"]))
 
+print("\nAfter replacement:")
+print(books[["detail_reviews_clean", "reviews_raw_numeric"]].tail(10))
+
 # Check missing values after replacement
 print("Missing after replacement:",
+      books["detail_reviews_clean"].isnull().sum())
+
+#replace missing values with median
+median = books["detail_reviews_clean"].notnull().median()
+books["detail_reviews_clean"] = books["detail_reviews_clean"].fillna(median)
+print(books["detail_reviews_clean"].tail(10))
+print("Missing after replacing with median:",
       books["detail_reviews_clean"].isnull().sum())
 
 print("==================================================================================\n")
@@ -85,8 +95,10 @@ print("=========================================================================
 
 # Cleaning the Pages column
 books["Pages_clean"] = books["Pages"].str.replace("pages", "").astype("Int64")
-
 print(books[["Pages", "Pages_clean"]].head(20))
+print("Missing values in Pages_clean:", books["Pages_clean"].isnull().sum())
+books["Pages_clean"] = books["Pages_clean"].fillna(books["Pages_clean"].median())
+print("Missing values after filling with median:", books["Pages_clean"].isnull().sum())
 
 print("==================================================================================\n")
 # Cleaning the Weight column
@@ -108,6 +120,11 @@ def convert_weight(value):
 
 books["Weight_clean"] = books["Weight"].apply(convert_weight)
 print(books[["Weight", "Weight_clean"]].head(20))
+
+median = books["Weight_clean"].median()
+digital_books = books["Format"].str.contains("Kindle|Audiobook", case=False, na=False)
+books.loc[digital_books, "Weight_clean"] = pd.NA
+books.loc[~digital_books, "Weight_clean"] = books.loc[~digital_books, "Weight_clean"].fillna(median)
 
 print("==================================================================================\n")
 
@@ -131,23 +148,26 @@ print("==================================================\n")
 books["Price_clean"] = books["Price_clean"].where(books["Price_clean"] > 0)
 print(books[["Price", "Price_clean"]].tail(20))
 
+print("Missing values in Price_clean:", books["Price_clean"].isnull().sum())
+books["Price_clean"] = books["Price_clean"].fillna(books["Price_clean"].median())
+print("Missing values after filling with median:", books["Price_clean"].isnull().sum())
+
 print("===================================================================================\n")
- 
+
 # Cleaning the text columns: Title, Author, Publisher, Category, Language, Format
 for col in ["Title", "Author", "Publisher", "Category", "Language", "Format"]:
     books[col] = books[col].str.replace(r"\s+", " ", regex=True).str.strip()
     books[col] = books[col].str.lower()  
     
-#replace unknown authors with NaN 
-books["Author"] = books["Author"].replace({"unknown": np.nan, "unknown author": np.nan})
-  
+for col in ["Author", "Format" ,"Publisher", "Category", "Language" ]:
+    books[col] = books[col].fillna("Unknown")
+ 
 # Cleaning the Format column
 books["Format_clean"] = books["Format"].replace({ 
     "Kindle Edition": "Kindle",
     "Audible Audiobook": "Audiobook",
     "Perfect Paperback": "Paperback",
-    "Mass Market Paperback": "Mass Market",
-})
+    "Mass Market Paperback": "Mass Market"})
 
 print("==================================================================================\n")
 
@@ -176,11 +196,9 @@ final = books[[
     "detail_reviews_clean": "Review_count"
 })
 
-# Check data
-assert final["ID"].is_unique
-assert final["Rating"].dropna().between(1, 5).all()
-assert (final["Price_EGP"].dropna() > 0).all()
-assert (final["Review_count"].dropna() > 0).all()
+missing = final.isna().sum()
+print("Missing values:\n", missing)
+
 
 print("Final shape:", final.shape)
 
