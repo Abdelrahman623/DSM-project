@@ -8,7 +8,7 @@ books["n_appearances"] = books["ID"].map(books["ID"].value_counts())
 
 print("Rows before:", len(books))
 print("Duplicated IDs:", books["ID"].duplicated().sum())
-print("=======================")
+
 # Remove duplicates by keeping the row with the most filled values
 books = (books.assign(filled=books.notna().sum(axis=1))
                .sort_values("filled", ascending=False)
@@ -16,7 +16,7 @@ books = (books.assign(filled=books.notna().sum(axis=1))
                .drop(columns="filled")
                .sort_index()
                .reset_index(drop=True))
-
+print("=======================")
 print("Rows after:", len(books))
 print("Duplicated IDs:", books["ID"].duplicated().sum())
 
@@ -33,7 +33,7 @@ books["Format_clean"] = books["Format"].replace({
     "audible audiobook": "audiobook",
     "perfect paperback": "paperback",
     "mass market paperback": "mass market",
-    "unknown binding ": "unknown"})
+    "unknown binding": "unknown"})
 print(books["Format_clean"].value_counts()) 
 
 print("==================================================================================\n")
@@ -118,13 +118,18 @@ print("=========================================================================
 books["Pages_clean"] = books["Pages"].str.replace("pages", "").astype("Int64")
 print(books[["Pages", "Pages_clean"]].head(20))
 
-# Identify Audiobooks and Audio CDs
-audio = books["Format_clean"].str.contains("Audiobook|Audio CD", case=False, na=False)
+audio = books["Format_clean"].isin(["audiobook", "audio cd"])
+med_pages = books.groupby("Format_clean")["Pages_clean"].transform("median").round().astype("Int64")
 
 # Fill missing values
-books.loc[books["Pages_clean"].isnull() & ~audio, "Pages_clean"] = books["Pages_clean"].median()
+books["Pages_clean"] = books["Pages_clean"].fillna(med_pages)
 
-print(books[["Format_clean", "Pages", "Pages_clean"]].iloc[90:100])
+books["Pages_clean"] = books["Pages_clean"].fillna(books.loc[~audio, "Pages_clean"].median())
+
+books.loc[audio, "Pages_clean"] = np.nan
+
+print("\n=====================")
+print(books[["Format_clean", "Pages", "Pages_clean"]].iloc[80:100])
 print("Missing values after filling (audio):", books["Pages_clean"].isnull().sum())
 
 print("==================================================================================\n")
@@ -233,15 +238,11 @@ final = books[[
     "detail_reviews_clean": "Review_count"
 })
 
-missing = final.isna().sum()
-print("Missing values:\n", missing)
-
-
-print("Final shape:", final.shape)
-
 # Check missing values
 missing = final.isna().sum()
 print("Missing values:\n", missing)
-
+print("Final shape:", final.shape)
+'''
 # Save cleaned data
 final.to_excel("cleaned_books.xlsx", index=False)
+'''
