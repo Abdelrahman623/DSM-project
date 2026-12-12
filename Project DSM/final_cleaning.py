@@ -242,7 +242,6 @@ final = books[[
 missing = final.isna().sum()
 print("Missing values:\n", missing)
 print("Final shape:", final.shape)
-'''
+
 # Save cleaned data
 final.to_excel("cleaned_books.xlsx", index=False)
-'''
